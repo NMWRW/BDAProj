@@ -29,37 +29,33 @@ def parse_arguments():
         help="Path to the CSV file containing company tickers."
     )
 
-
+    parser.add_argument(
+        "--reports",
+        type=int,
+        default=20,
+        help="Number of past SEC reports to retrieve per company default=20."
+    )
     return parser.parse_args()
 
-def process_company(ticker, sec_client):
-
+def process_company(ticker, sec_client, report_limit):
     print("\n" + "=" * 60)
     print(f"Processing company: {ticker}")
     print("=" * 60)
 
-    # Create arguments for the SEC acquisition script
     args = acquire_sec.arguments([
         "--ticker", ticker,
         "--forms", *FORMS,
-        "--limit-per-form", str(FILING_LIMIT),
+        "--limit-per-form", str(report_limit),
         "--include-history",
         "--min-interval", str(MIN_INTERVAL)
     ])
 
-    # Enable combined filing selection.
-    # This retrieves 20 filings total, not 20 of each form.
     args.combined = True
 
-    # Retrieve SEC filings and generate manifest
-    manifest_path = acquire_sec.acquire(
-        args,
-        client=sec_client
-    )
+    manifest_path = acquire_sec.acquire(args, client=sec_client)
 
     print(f"\nSEC manifest created: {manifest_path}")
 
-    # Process the manifest using the stock data script
     reporting_dates = process_stock_data(manifest_path)
 
     print(f"\nCompleted stock data processing for {ticker}")
@@ -72,19 +68,12 @@ def process_company(ticker, sec_client):
 
 def main():
     args = parse_arguments()
-    company_file = args.companies
 
-    if not company_file.is_file():
-        raise FileNotFoundError(
-            f"Company list not found: {company_file}"
-        )
-
-    companies_df = pd.read_csv(company_file)
+    # Read company tickers from CSV
+    companies_df = pd.read_csv(args.companies)
 
     if "ticker" not in companies_df.columns:
-        raise ValueError(
-            "Company CSV must contain a 'ticker' column."
-        )
+        raise ValueError("Company CSV must contain a 'ticker' column")
 
     companies = (
         companies_df["ticker"]
@@ -97,10 +86,15 @@ def main():
     companies = companies[companies != ""].drop_duplicates().tolist()
 
     if not companies:
-        raise ValueError("No valid company tickers found in CSV.")
+        raise ValueError("No valid company tickers found in the CSV file")
+
+    report_limit = args.reports
 
     print(f"Companies to process: {len(companies)}")
+    print(f"Reports per company: {report_limit}")
+    print(f"Forms: {FORMS}")
 
+    # Create one SEC client to reuse for all companies
     sec_client = acquire_sec.SecClient(
         os.environ.get("SEC_USER_AGENT", ""),
         MIN_INTERVAL
@@ -109,19 +103,41 @@ def main():
     successful = []
     failed = []
 
+    # Process each company
     for index, ticker in enumerate(companies, start=1):
-        print(f"\nCompany {index} of {len(companies)}")
+        print("\n" + "=" * 60)
+        print(f"Processing company {index} of {len(companies)}: {ticker}")
+        print("=" * 60)
 
         try:
-            process_company(ticker, sec_client)
+            reporting_dates = process_company(
+                ticker,
+                sec_client,
+                report_limit
+            )
+
             successful.append(ticker)
+
+            print(f"\nSuccessfully processed {ticker}")
+
+            if reporting_dates is not None:
+                print(f"Reporting dates processed: {len(reporting_dates)}")
 
         except Exception as error:
             print(f"\nERROR processing {ticker}: {error}")
-            failed.append({"ticker": ticker, "error": str(error)})
+
+            failed.append({
+                "ticker": ticker,
+                "error": str(error)
+            })
+
             continue
-        
-    print("BATCH SUMMARY")
+
+    # Print batch processing summary
+    print("\n" + "=" * 60)
+    print("BATCH PROCESSING SUMMARY")
+    print("=" * 60)
+
     print(f"Total companies: {len(companies)}")
     print(f"Successful: {len(successful)}")
     print(f"Failed: {len(failed)}")
@@ -129,13 +145,16 @@ def main():
     if successful:
         print("\nSuccessful companies:")
         for ticker in successful:
-            print(f"  {ticker}")
+            print(f"  SUCCESS: {ticker}")
 
     if failed:
         print("\nFailed companies:")
         for company in failed:
-            print(f"  {company['ticker']}: {company['error']}")
+            print(f"  FAILED: {company['ticker']}: {company['error']}")
+
+    print("\nBatch processing complete.")
 
 
 if __name__ == "__main__":
     main()
+
