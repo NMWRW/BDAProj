@@ -120,10 +120,8 @@ def main():
             print(f"\nERROR processing {ticker}: {error}")
             failed.append({"ticker": ticker, "error": str(error)})
             continue
-
-    print("\n" + "=" * 60)
-    print("BATCH PROCESSING SUMMARY")
-    print("=" * 60)
+        
+    print("BATCH SUMMARY")
     print(f"Total companies: {len(companies)}")
     print(f"Successful: {len(successful)}")
     print(f"Failed: {len(failed)}")
