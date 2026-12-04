@@ -180,3 +180,15 @@ BDA_SEC_DATA_DIR=data/sec/expanded-10k JUPYTER_PATH="$PWD/.venv/share/jupyter" \
 
 Select **Python (BDAProj)** and run all cells from the repository root. The
 notebook uses `data/sec` by default for the pilot.
+
+The main experiment compares paragraph changes in consecutive fiscal years of
+10-Ks. It uses the same filing pairs, chronological holdouts, and Ridge settings
+for recent volatility alone, recent volatility with TF-IDF change features, and
+recent volatility with Sentence-BERT change features. The notebook reviews
+quarterly Risk Factors during extraction coverage and presents the earlier
+whole-section forecast before the paragraph experiment.
+
+The first eligible run downloads a pinned public `all-MiniLM-L6-v2` ONNX model
+and tokenizer into `data/models` (about 91 MB). Allow time for CPU encoding.
+The notebook can run offline after caching the model and saving the filing and
+price data. [Model card](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)
