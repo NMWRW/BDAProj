@@ -50,11 +50,15 @@ A company could introduce a new business risk, such as a supply chain disruption
 
 We compared each issuer's annual disclosures with those from its prior fiscal year. By using the same filing pairs and paragraph alignment rule for both text representations, we then tested whether disclosure changes improve a forecast based on the volatility already observable before filing.
 
-\section{Related work }
+\section{Related work }  
 
-Many studies have used natural language processing to predict financial market outcomes. Farimani et al., in their literature review, examined previous research that used NLP and sentiment analysis for financial prediction. Many of the studies reviewed used textual information from sources outside of company filings, such as social media posts and financial news \cite{Farimani2022}. In contrast, this work focused on textual information contained within SEC filings and combine these features with historical stock market data.
+Many studies have used natural language processing to predict financial market outcomes. Farimani et al., in their literature review, examined previous research that used NLP and sentiment analysis for financial prediction. Many of the studies reviewed used textual information from sources outside of company filings, such as social media posts and financial news \cite{Farimani2022}. In contrast, this work focuses on textual information contained within SEC filings and combines these features with historical stock market data.
 
-Another project by Gupta et al. also used NLP to investigate changes in SEC filings. Their work utilized generated word lists and deep learning techniques to analyze SEC filings. Their results demonstrated that NLP-based features extracted from SEC filings can provide useful information for financial prediction \cite{Gupta2023}. We use TF-IDF as a lexical baseline and compare it with a sentence encoder based on the Sentence-BERT approach \cite{Reimers2019}.
+Another project by Gupta et al. also used NLP to investigate changes in SEC filings. Their work utilized automatically generated word lists and deep learning techniques to analyze SEC filings. They compared their generated dictionaries with existing financial sentiment dictionaries and used the resulting textual features to predict financial indicators \cite{Gupta2023}. Their results demonstrated that NLP-based features extracted from SEC filings can provide useful information for financial prediction. Building on this research, our work also investigates information contained in SEC filings, but focuses on comparing paragraphs between consecutive annual reports to identify changes in the information companies disclose.
+
+We use TF-IDF as a lexical baseline and compare it with a sentence encoder based on the Sentence-BERT approach \cite{Reimers2019}. TF-IDF focuses on changes in specific words and phrases, while Sentence-BERT captures semantic similarities between passages that may use different wording. Comparing these approaches allows us to examine how different text representations affect the identification of changes between disclosures.
+
+Other financial risk projects have also combined NLP analysis of filing reports with historical stock market data. One such example is the work by Rekabsaz et al.\cite{rekabsaz2017}. Their project has a similar setup, combining textual analysis of SEC filings with historical stock data to predict future volatility. However, their approach uses Information Retrieval (IR) term-weighting models, including TF-IDF and BM25, and extends these models using related terms from word embeddings rather than sentence encoders such as Sentence-BERT. Their research also focuses specifically on the Item 1A Risk Factors section of 10-K filings. In comparison, this project examines both the MD\&A and Risk Factors sections and compares lexical and semantic approaches to identifying changes between paragraphs in consecutive filings.
 
 \section{Problem Statement}
 
@@ -185,7 +189,7 @@ These files let us check the extracts against the original filings before buildi
 
 We checked the extracted MD\&A and Risk Factors sections against the original filing HTML for 100 filings from the five companies (Table~\ref{tab:audit}).
 
-Overall the parser performed well on the audited filings. However filing layouts and section headings can greatly vary across companies, so future work would require testing the parser on a wider range of companies to see how reliably it handles those differences.
+Overall the parser performed well on the audited filings. However filing layouts and section headings can greatly vary across companies, so future work would require testing the parser on a wider range of diversified companies to see how reliably it handles those differences.
 
 \subsection{Extraction Coverage}
 
@@ -356,7 +360,7 @@ The selected MD\&A risk terms in Fig.~\ref{fig:mdna-risk-mentions} vary in frequ
 \subsection{Exploratory Changes and Volatility}
 
 
-We remove common English words like “the” and “and,” then use TF-IDF to weight individual words (unigrams) and two-word phrases (bigrams) in each full section. To measure how much the wording changed between filings, we subtract their cosine similarity from 1. This gives the cosine distance.
+We remove common English stop words like “the” and “and,” then use TF-IDF to weight individual words (unigrams) and two-word phrases (bigrams) in each full section. To measure how much the wording changed between filings, we subtract their cosine similarity from 1. This gives the cosine distance.
 
 To find a comparison filing, we look back one year from the current filing’s fiscal period end. Among earlier filings from the same company and of the same form (10-K or 10-Q), we choose the one whose fiscal period ended closest to that target date, provided it is no more than 14 days away.
 
@@ -500,12 +504,10 @@ The frozen Sentence-BERT encoder can recognize that two passages discuss the sam
 
 \section{Future Work}
 \label{sec:future-work}
-
 Future work could repeat the annual forecast comparison on a larger set of companies across more sectors and compare forecast errors across more holdout years. Along with that, labeling which passages discuss the same topic and which contain a larger revision can help us understand why the two methods produce different forecast results. Also a longer forecast from to 30 or 60 days would show if changes in disclosure language improve forecasts over longer periods of time.
 \appendices
 
 \section{Extraction and Pairing Records}
-
 Table~\ref{tab:preview} shows the opening text and word counts of the first five extracted filings. The short quarterly extracts can be traced through the source checks in Table~\ref{tab:short-audit} and the examples in Table~\ref{tab:quarterly-examples}. Table~\ref{tab:pair-preview} gives the first five annual matches with their price windows. Table~\ref{tab:annual-risk-phrases} lists example phrases from the five largest whole-section Risk Factors changes.
 
 \begin{table}[H]
