@@ -1,0 +1,748 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\usepackage{textcomp}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{Forecasting Stock Volatility from Changes in SEC\\ Disclosures Using NLP}
+
+
+\author{\IEEEauthorblockN{Samuel Maldonado }
+\IEEEauthorblockA{
+\textit{Towson University} \\ smaldo1@students.towson.edu}
+\and
+\IEEEauthorblockN{Martina Kuzenski}
+\IEEEauthorblockA{
+\textit{Towson University} \\ mlampk1@students.towson.edu}
+\and
+\IEEEauthorblockN{Nicole White}
+\IEEEauthorblockA{
+\textit{Towson University} \\ nwhite16@students.towson.edu}}
+\maketitle
+
+\begin{abstract}
+Publicly traded companies in the United States regularly submit financial disclosures to the Securities and Exchange Commission (SEC). This creates a large and growing collection of textual data. Analysts and investors commonly focus on the financial values reported, however changes in language may also provide information about future stock volatility. This work aligns paragraphs in annual Management's Discussion and Analysis (MD\&A) and Risk Factors disclosures from the same company using TF-IDF and a frozen Sentence-BERT encoder. We summarized what changed between filings and used those summaries to predict how much each company's stock price would fluctuate after the filing took place. We measured the actual swings over 20 daily log returns and tested our predictions on 10 annual reports from 5 companies.  Mean absolute error was 7.9\% with TF-IDF, 9.73\% with Sentence-BERT, and 9.64\% using only volatility data. These results show evaluation on larger samples is worth exploring.
+\end{abstract}
+
+\begin{IEEEkeywords}
+natural language processing, SEC filings, EDGAR, semantic similarity, Sentence-BERT, realized volatility, financial risk
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Public companies are generating large quantities of textual and numerical data through mandatory filings submitted to the United States Securities and Exchange Commission (SEC). The SEC Electronic Data Gathering, Analysis, and Retrieval (EDGAR) system gives public access to these filings through an api. Annual 10-K and quarterly 10-Q reports contain an extensive amount of information that covers company operations, current financial condition, management decisions, and risks.
+
+Traditionally analysis focuses on the structured numerical figures such as revenue, earnings, assets, and other accounting variables. SEC filings also contain unstructured natural-language text. Changes in this language may be able to reveal information that is not immediately represented by those numerical figures.
+
+A company could introduce a new business risk, such as a supply chain disruption, expand on an existing risk, or they could change the description of their operating conditions. Through these examples and by analyzing these changes across many companies and reporting periods we will have a natural big data problem. The raw filings can be lengthy HTML documents that vary in formatting and must be transformed into structured features before machine learning algorithms are able to use them.
+
+We compared each issuer's annual disclosures with those from its prior fiscal year. By using the same filing pairs and paragraph alignment rule for both text representations, we then tested whether disclosure changes improve a forecast based on the volatility already observable before filing.
+
+\section{Related work }
+
+Many studies have used natural language processing to predict financial market outcomes. Farimani et al., in their literature review, examined previous research that used NLP and sentiment analysis for financial prediction. Many of the studies reviewed used textual information from sources outside of company filings, such as social media posts and financial news \cite{Farimani2022}. In contrast, this work focused on textual information contained within SEC filings and combine these features with historical stock market data.
+
+Another project by Gupta et al. also used NLP to investigate changes in SEC filings. Their work utilized generated word lists and deep learning techniques to analyze SEC filings. Their results demonstrated that NLP-based features extracted from SEC filings can provide useful information for financial prediction \cite{Gupta2023}. We use TF-IDF as a lexical baseline and compare it with a sentence encoder based on the Sentence-BERT approach \cite{Reimers2019}.
+
+\section{Problem Statement}
+
+Do paragraph changes in Management's Discussion and Analysis (MD\&A) and Risk Factors sections of a company's 10-K improve forecasts of its post-filing stock volatility?
+
+We use the first 21 recorded closing prices after the filing date to measure how much the stock price fluctuates over 20 day-to-day changes. We report that volatility on an annual scale. We test whether adding paragraph-change features from TF-IDF or Sentence-BERT improves forecasts over a model that uses only how much the stock fluctuated before filing. We evaluate all three models on the same filings from the test set and compare how far their forecasts are from the mean absolute error relative to observed volatility.
+
+\section{Data Sources}
+
+\subsection{SEC EDGAR Filings}
+
+We collect annual 10-K and quarterly 10-Q filings from SEC EDGAR and extract Risk Factors and Management's Discussion and Analysis of Financial Condition and Results of Operations (MD\&A). The acquisition manifests identify each filing by its accession number and record the issuer's Central Index Key (CIK), filing type, filing date, and reporting period. The expanded annual cohort also records issuer sectors.
+
+The data includes 25 annual and 75 quarterly filings. Table~\ref{tab:cohort} records the CIK and form mix for each issuer. Each company contributes five 10-Ks and 15 10-Qs. 
+\begin{table}[!htbp]
+\caption{Pilot EDGAR filings by issuer and form.}
+\label{tab:cohort}
+\centering
+\footnotesize
+\begin{tabular}{llrr}
+\toprule
+CIK & Ticker & 10-K & 10-Q \\
+\midrule
+0001018724 & AMZN & 5 & 15 \\
+0001045810 & NVDA & 5 & 15 \\
+0001318605 & TSLA & 5 & 15 \\
+0001326801 & META & 5 & 15 \\
+0001652044 & GOOGL & 5 & 15 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Financial Market Data}
+
+We use split-adjusted daily closing prices from Twelve Data. For each filing,
+we take the last 21 recorded closes before the filing date and the first 21
+after it. We exclude the close on the filing date and require all 21 prices
+in each window to be valid. The first window measures recent volatility,
+which we use as a model input. The second measures the post-filing volatility
+we want to predict.
+
+In each window, 21 closing prices give us 20 close-to-close log returns. We multiply the sample standard deviation of those returns by
+$\sqrt{252}$ ($\sim$252 trading days per year) to put volatility on an annual scale, then report it as a percentage.
+
+Table~\ref{tab:prices} shows the 5,880 daily observations and each issuer's coverage dates. NVIDIA has a shorter saved series, so we check price eligibility for individual filings after joining on CIK.
+
+\begin{table}[!htbp]
+\caption{Daily price coverage. CIKs appear in Table~\ref{tab:cohort}.}
+\label{tab:prices}
+\centering
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+Ticker & Rows & First date & Last date \\
+\midrule
+AMZN & 1,189 & 2022-01-03 & 2026-09-29 \\
+NVDA & 1,124 & 2022-01-31 & 2026-07-24 \\
+TSLA & 1,189 & 2022-01-03 & 2026-09-29 \\
+META & 1,189 & 2022-01-03 & 2026-09-29 \\
+GOOGL & 1,189 & 2022-01-03 & 2026-09-29 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Methodology}
+
+Figure~\ref{fig:methodology-workflow} summarizes how SEC filings and daily
+stock prices are used to forecast post-filing volatility.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/methodology-workflow-v3.png}
+\caption{Workflow, from data acquisition and
+paragraph alignment through chronological evaluation. The scorecard
+pools forecast errors across ten held-out annual filings.}
+\label{fig:methodology-workflow}
+\end{figure*}
+
+\subsection{Data Acquisition}
+
+A Python acquisition script gets company filing histories from the SEC submissions API and downloads the documents from the EDGAR archive~\cite{SECEdgarAPI}. Companies can be specified by CIK or by an exact match against the SEC's current ticker list.
+
+Each acquisition stores the acquired submission metadata and original primary-document bytes. A JSON manifest records the company identity, selection settings, retrieval time, accession numbers, filing and report dates, source URLs, filenames, byte counts, and SHA-256 checksums. Original markup is preserved so that extracted text can be checked against its source. A run is marked complete only after all selected documents have been saved. 
+
+
+Once we have the SEC filings, we use each company's ticker to fetch split-adjusted daily closing prices. The download script uses the SEC accession number to record how much price data is available after each filing.
+
+Each filing has two dates that serve different purposes. The report date tells us which fiscal period the disclosure covers, so we can match it to the correct period a year earlier. The filing date tells us when the disclosure became public and sets the boundary between the two price windows. We also verify both windows have enough closing prices before including the filing in the forecast experiment.
+
+\subsection{Document Parsing}
+
+A Python parser built with Beautiful Soup converts the HTML filings into an ordered sequence of text blocks. It standardizes Unicode characters and whitespace while preserving paragraph boundaries and visible inline XBRL text. It removes scripts, styling, hidden XBRL metadata, and recurring page headers or footers. It records section links and heading information before removing the table of contents. The original filing files are kept for source checks.
+
+The next step identifies and extracts relevant sections based on the reporting structure of Forms 10-K, 10-Q including amended filings. The parser uses predefined item names and numbers to locate possible section headings. It then evaluates each heading using information such as formatting, links from the table of contents, surrounding text, and its position in the document. Once the section boundaries are identified, the parser extracts the text from each section heading to the beginning of the next section or a defined stopping point, such as a signature heading. Sections are processed in the order they appear in the filing rather than assuming that their item numbers follow a fixed sequence.
+
+Figure~\ref{fig:document-parsing} shows how the parser turns the filing HTML into three inspectable outputs. Table~\ref{tab:items} gives the exact form, part, and item combinations. Item 1A appears in different parts of the two forms. The preview in Table~\ref{tab:preview} shows the resulting section lengths and opening text.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/document-parsing.png}
+\caption{Document parsing workflow. The parser uses heading evidence to locate MD\&A and Risk Factors in filing order. Prose from layout tables stays with the section narrative. The diagnostics record section boundaries and extraction decisions for source checks.}
+\label{fig:document-parsing}
+\end{figure}
+
+\begin{table}[!htbp]
+\caption{Section identifiers used to extract annual and quarterly disclosures.}
+\label{tab:items}
+\centering
+\footnotesize
+\begin{tabular}{lll}
+\toprule
+Section & 10-K & 10-Q \\
+\midrule
+MD\&A & Part II, Item 7 & Part I, Item 2 \\
+Risk Factors & Part I, Item 1A & Part II, Item 1A \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Some filings require additional handling because their sections are not always presented in a consistent format. For example, the Management's Discussion and Analysis (MD\&A) section may begin with introductory text rather than a standard heading, or Item 7 in an annual report may direct readers to another location within the same HTML document. The parser accounts for these tested cases and records when an alternative extraction method is used. Similarly, quarterly Risk Factors sections that only refer readers to an earlier annual report are preserved as written. Sections that cannot be identified are omitted rather than reconstructed. When a single heading covers multiple items, such as ``Items 1 and 2,'' the shared text is stored once, with both item identifiers recorded. Unclear section boundaries or conflicting item assignments are flagged for review.
+
+Tables are handled separately to distinguish narrative content from structured financial data. The parser examines table layouts and cell contents to determine whether a table contains paragraphs or mainly numerical data. Narrative text embedded in layout tables is preserved as part of the section, while identified data tables are extracted into a separate file. Number values are in ordinary sentences are kept. This approach reduces unnecessary tabular content in the text used for later NLP.
+
+
+For each filing, the parser saves the narrative sections and tables in separate CSV files and records its extraction decisions in a JSON file. Along with the section text, the narrative CSV records the source filename, filing form, section identifiers, table counts, and any extraction notes. It also records the positions of extracted text blocks and the evidence used to set section boundaries. The JSON file lists the accepted boundaries, where extraction stopped, and why heading candidates were rejected. All recorded positions refer to the prepared text.
+
+These files let us check the extracts against the original filings before building the NLP dataset. The analysis calls the parser directly and uses its text block boundaries to align paragraphs.
+
+We checked the extracted MD\&A and Risk Factors sections against the original filing HTML for 100 filings from the five companies (Table~\ref{tab:audit}).
+
+Overall the parser performed well on the audited filings. However filing layouts and section headings can greatly vary across companies, so future work would require testing the parser on a wider range of companies to see how reliably it handles those differences.
+
+\subsection{Extraction Coverage}
+
+We audited 100 filings from the five companies in the forecast study. The audit verified the boundaries of all 200 sections, with both MD\&A and Risk Factors extracted from every filing. Table~\ref{tab:audit} summarizes the checks by form and section, and Tables~\ref{tab:mdna-coverage} and~\ref{tab:risk-coverage} show extraction coverage. We then used the extracted narrative blocks for paragraph alignment.
+
+
+\begin{table}[!htbp]
+\caption{Extraction audit by form and section. Risk denotes Risk Factors.}
+\label{tab:audit}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{10-K} & \multicolumn{2}{c}{10-Q} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Check & MD\&A & Risk & MD\&A & Risk \\
+\midrule
+Missing prose & 0 & 0 & 0 & 0 \\
+Extra narrative blocks & 0 & 0 & 0 & 0 \\
+Numeric grid rows in text & 0 & 0 & 0 & 0 \\
+Missing table prose & 0 & 0 & 0 & 0 \\
+Unresolved boundary & 0 & 0 & 0 & 0 \\
+Missing extraction & 0 & 0 & 0 & 0 \\
+Short reference mismatch & 0 & 0 & 0 & 0 \\
+Sections audited & 25 & 25 & 75 & 75 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{MD\&A extraction coverage by issuer and form.}
+\label{tab:mdna-coverage}
+\centering
+\footnotesize
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Ticker & Form & Filings & With text & Missing & Coverage \\
+\midrule
+AMZN & 10-K & 5 & 5 & 0 & 100.0\% \\
+AMZN & 10-Q & 15 & 15 & 0 & 100.0\% \\
+GOOGL & 10-K & 5 & 5 & 0 & 100.0\% \\
+GOOGL & 10-Q & 15 & 15 & 0 & 100.0\% \\
+META & 10-K & 5 & 5 & 0 & 100.0\% \\
+META & 10-Q & 15 & 15 & 0 & 100.0\% \\
+NVDA & 10-K & 5 & 5 & 0 & 100.0\% \\
+NVDA & 10-Q & 15 & 15 & 0 & 100.0\% \\
+TSLA & 10-K & 5 & 5 & 0 & 100.0\% \\
+TSLA & 10-Q & 15 & 15 & 0 & 100.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Risk Factors extraction coverage by form.}
+\label{tab:risk-coverage}
+\centering
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+Form & Filings & With text & Missing \\
+\midrule
+10-K & 25 & 25 & 0 \\
+10-Q & 75 & 75 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:mdna-coverage-length}(a) shows that the form mix varies across publication years, while Fig.~\ref{fig:mdna-coverage-length}(b) and Table~\ref{tab:mdna-length} show that annual MD\&A tends to be longer. We match filings within the same form and use normalized similarities and unmatched shares, which let us compare changes across sections of different lengths.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/mdna-coverage-length.pdf}
+\caption{MD\&A coverage and length. (a) Extracted filings by year and form. (b) The distribution of word counts per filing by form.}
+\label{fig:mdna-coverage-length}
+\end{figure}
+
+\begin{table}[!htbp]
+\caption{MD\&A word counts by issuer and form.}
+\label{tab:mdna-length}
+\centering
+\footnotesize
+\begin{tabular}{llrrr}
+\toprule
+Ticker & Form & Min. & Median & Max. \\
+\midrule
+AMZN & 10-K & 6,446 & 6,585 & 6,780 \\
+AMZN & 10-Q & 5,022 & 5,716 & 6,087 \\
+GOOGL & 10-K & 7,311 & 7,980 & 8,335 \\
+GOOGL & 10-Q & 5,649 & 6,988 & 7,987 \\
+META & 10-K & 8,491 & 9,635 & 10,886 \\
+META & 10-Q & 6,443 & 7,034 & 8,564 \\
+NVDA & 10-K & 4,778 & 5,471 & 6,059 \\
+NVDA & 10-Q & 3,853 & 4,801 & 5,957 \\
+TSLA & 10-K & 6,741 & 7,755 & 8,492 \\
+TSLA & 10-Q & 3,998 & 4,842 & 7,425 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Quarterly Risk Factors report material changes since the annual disclosures. Figure~\ref{fig:quarterly-risk-references} shows that 17 quarterly reports contain Risk Factors sections of at most 100 words that refer to an annual report or Form 10-K. These come from Alphabet (eight) and Tesla (nine). All 17 extracts matched the source Item 1A, and three Alphabet filings also refer to Legal Proceedings (Table~\ref{tab:short-audit}). Table~\ref{tab:quarterly-examples} shows the latest flagged filing from each issuer. This concentration of annual-report references motivates preserving the quarterly extracts for review and restricting the forecast comparison to annual filings.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/quarterly-risk-references.pdf}
+\caption{Quarterly Risk Factors by issuer. A short 10-K reference contains at most 100 words and refers to an annual report or Form 10-K. The remaining sections contain other extracted text.}
+\label{fig:quarterly-risk-references}
+\end{figure}
+
+\subsection{Exploratory Text Analysis}
+
+Table~\ref{tab:terms} shows how common reporting language such as \emph{financial statements} is across the sample. Figure~\ref{fig:mdna-vocabulary} shows the other end of the distribution. Many of the 37,509 MD\&A TF-IDF features don't appear in many filings. That's what motivates weighting terms by their document frequency. Forecasting models learn their vocabularies within each training split to keep later filing text out of the fit. The dashed lines show how the vocabulary could be filtered based on the number of filings that contain each term. The paragraph models use the vectorizer's default document-frequency limits.
+
+\begin{table}[!htbp]
+\caption{The eight most widespread MD\&A words and two-word terms by form. Each listed term occurred in all 25 annual or all 75 quarterly filings in its group. Ties are ordered by total occurrences.}
+\label{tab:terms}
+\centering
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lYlY@{}}
+\toprule
+\multicolumn{2}{c}{10-K} & \multicolumn{2}{c}{10-Q} \\
+\cmidrule(lr){1-2}\cmidrule(lr){3-4}
+Word & Two-word term & Word & Two-word term \\
+\midrule
+billion & financial statements & billion & financial statements \\
+year & annual report & ended & consolidated financial \\
+cash & consolidated financial & months & primarily due \\
+revenue & income taxes & cash & quarterly report \\
+tax & primarily due & revenue & partially offset \\
+sales & partially offset & year & income taxes \\
+financial & additional information & primarily & cash equivalents \\
+income & long term & million & long term \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/mdna-vocabulary.pdf}
+\caption{Document frequencies of the whole-section MD\&A TF-IDF features. Dashed lines mark illustrative minimum and maximum frequencies.}
+\label{fig:mdna-vocabulary}
+\end{figure}
+
+The whole-section MD\&A heatmap in Fig.~\ref{fig:mdna-similarity} shows that filings from the same issuer generally share more wording. Figure~\ref{fig:mdna-distinctive-phrases} identifies two bigrams, or pairs of adjacent words for each company and filing form. TF-IDF gives these phrases more weight in that issuer's filing than in its peers filings. Since companies tend to reuse their own product and business names, we compare each filing with an earlier report from the same company to see how that company's wording changed over time.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/mdna-similarity.pdf}
+\caption{Pairwise cosine similarity of whole-section MD\&A TF-IDF vectors. Filings are grouped by issuer and ordered by publication date within each group.}
+\label{fig:mdna-similarity}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/mdna-distinctive-phrases.pdf}
+\caption{Mean MD\&A bigram weights in (a) annual and (b) quarterly filings. Each issuer contributes its two most distinctive bigrams, selected by the gap between its mean weight and the mean of its peers.}
+\label{fig:mdna-distinctive-phrases}
+\end{figure}
+
+The selected MD\&A risk terms in Fig.~\ref{fig:mdna-risk-mentions} vary in frequency by issuer and period even after dividing by section length. These rates count exact wording. A revision can describe the same exposure with different words, which motivates comparing lexical and semantic paragraph representations. The exploratory figures and term tables use the full descriptive sample.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/mdna-risk-mentions.pdf}
+\caption{Selected risk-related mentions per 1,000 MD\&A words by filing date. The rates use exact case-insensitive terms, with selected plural variants.}
+\label{fig:mdna-risk-mentions}
+\end{figure}
+
+\subsection{Exploratory Changes and Volatility}
+
+
+We remove common English words like “the” and “and,” then use TF-IDF to weight individual words (unigrams) and two-word phrases (bigrams) in each full section. To measure how much the wording changed between filings, we subtract their cosine similarity from 1. This gives the cosine distance.
+
+To find a comparison filing, we look back one year from the current filing’s fiscal period end. Among earlier filings from the same company and of the same form (10-K or 10-Q), we choose the one whose fiscal period ended closest to that target date, provided it is no more than 14 days away.
+
+Figure~\ref{fig:mdna-year-over-year} applies this rule to 80 MD\&A pairs. Figure~\ref{fig:annual-risk-change} shows the same comparison for 20 annual Risk Factors pairs using a vocabulary built from the annual risk factor sections. Table~\ref{tab:annual-risk-phrases} gives examples of new wording in the Risk Factors sections with the largest changes, including NVIDIA's references to license requirements. A new two word phrase (bigram) could imply a rewording or change in what the company is disclosing. In order to tell the difference the paragraphs have to be read in context.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/mdna-year-over-year.pdf}
+\caption{Whole-section MD\&A cosine distance for prior-year pairs, matched within issuer and form. Publication dates of the current filings are on the horizontal axis.}
+\label{fig:mdna-year-over-year}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/annual-risk-change.pdf}
+\caption{Whole-section Risk Factors cosine distances for matched annual filings. Larger values indicate a larger shift in weighted wording from the prior year.}
+\label{fig:annual-risk-change}
+\end{figure}
+
+Figure~\ref{fig:mdna-change-volatility} plots whole-section MD\&A change against post-filing volatility for the 75 of the 80 matched filings with a complete outcome window. Filings with comparable text distances show a wide range of outcomes. This spread motivates testing disclosure-change features alongside a recent-volatility baseline and assessing whether the text improves forecasts on later filings.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/mdna-change-volatility.pdf}
+\caption{Whole-section MD\&A cosine distance and annualized volatility over 20 post-filing returns. Each point is a matched filing with a complete outcome window.}
+\label{fig:mdna-change-volatility}
+\end{figure}
+
+\subsection{Earlier Whole-Section Forecast}
+
+
+In the first forecasting experiment, we used the text of the current annual filing to predict stock volatility after publication. We compared three models using MD\&A alone, Risk Factors alone, or both sections together. Each model used TF-IDF features from the full sections and ridge regression with $\alpha=1$. The combined model gave equal weight to the two sections.
+
+We trained the models on 15 annual filings and tested them on 10 filings published on or after January 1, 2025. All training outcome windows ended before that date, and we fitted TF-IDF using only the training filings. All three models had similar errors and outperformed a baseline that predicted the median post-filing volatility in the training sample. Figure~\ref{fig:whole-section-forecast-error} and Table~\ref{tab:earlier-scores} compare the forecast errors. Table~\ref{tab:earlier-predictions} shows the predictions for individual filings.
+
+The combined model performed about as well as the model using MD\&A alone. In the next experiment, we compare paragraphs with those in the same company's prior-year filing. We then test whether those changes improve forecasts that already use the company's recent stock volatility.
+
+
+\begin{table}[!htbp]
+\caption{Whole-section forecast MAE in annualized percentage points.}
+\label{tab:earlier-scores}
+\centering
+\footnotesize
+\begin{tabular}{lr}
+\toprule
+Model & MAE \\
+\midrule
+MD\&A & 11.29 \\
+Both sections & 11.31 \\
+Risk Factors & 11.36 \\
+Training median & 12.88 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/whole-section-forecast-error.pdf}
+\caption{Holdout MAE for the earlier whole-section experiment. The same 10 filings enter each comparison.}
+\label{fig:whole-section-forecast-error}
+\end{figure}
+
+
+\subsection{Filing Pairs and Paragraphs}
+
+We apply the prior-year matching rule to the 10-Ks for the forecast comparison. The forecast sample requires MD\&A and Risk Factors in both filings and complete pre- and post-filing price windows. We examine 10-Q disclosures separately because quarterly Risk Factors often describe updates to the annual filing.
+
+All 20 matched annual pairs had both price windows and usable paragraphs in the two sections. Table~\ref{tab:pair-preview} shows the first five matches and their pre- and post-filing volatility.
+
+We treat narrative blocks of at least ten words as paragraphs and split long blocks into chunks within the encoder's 256-token limit. Both text methods use the same chunks. TF-IDF represents unigrams and bigrams, with vocabulary and weights learned from the paragraphs in the training pairs of each chronological split. The semantic method uses the frozen, general-purpose \texttt{all-MiniLM-L6-v2} Sentence-BERT encoder \cite{MiniLMModel}. It maps each chunk to a normalized 384-dimensional vector.
+
+\subsection{Paragraph Alignment and Change Features}
+
+Within each section, identical chunks are paired from the current and prior-year filings, using each chunk at most once. Then cosine similarity is computed for every possible pair of remaining chunks, with one chunk from each filing. A pair qualifies if its similarity is over 0.50, and its score is the difference above that number. From there the set of pairs with the highest total score are selected. Each chunk can belong to at most one pair, and some chunks can remain unmatched.
+
+For each section, the mean and maximum cosine distances across matched pairs and the percentage of chunks left unmatched in each filing are recorded. If no chunks match, both distance summaries are set to zero and both unmatched percentages to 100\%. Unmatched chunks in the current filing may be additions, and those in the prior filing can be removals. Paraphrasing, different chunk boundaries, and the similarity cutoff can also leave chunks unmatched.
+
+
+\subsection{Volatility Forecasting}
+
+Three Ridge regressions are fitted with a fixed penalty of $\alpha=10$ and train-only feature scaling. The first uses only pre-filing realized volatility. The other two add eight paragraph-change features, four from each section, calculated with either TF-IDF or Sentence-BERT. We hold out each filing year with at least two eligible earlier years, expanding training as time advances. Any training observation whose outcome window reaches the holdout cutoff is excluded. Each method forecasts the same held-out filings. We compare mean absolute error in annualized percentage points by year and across all held-out filings.
+
+Table~\ref{tab:splits} specifies the two holdouts and the last date used to compute a training outcome in each split.
+
+\begin{table}[!htbp]
+\caption{Expanding annual holdouts. The cutoff is January 1 of each test year.}
+\label{tab:splits}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Holdout & Train & Test & Excluded & \shortstack[r]{Last training\\outcome} \\
+\midrule
+2025 & 10 & 5 & 0 & 2024-03-21 \\
+2026 & 15 & 5 & 0 & 2025-03-27 \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\parbox{\columnwidth}{\footnotesize Excluded counts earlier filings whose post-filing price windows reached or crossed the cutoff.}
+\end{table}
+
+\section{Evaluation}
+
+Adding TF-IDF change features reduced forecast error in both years. Adding Sentence-BERT features reduced error in 2026 and increased it in 2025 (Table~\ref{tab:pilot}). Figure~\ref{fig:paragraph-forecast-error} shows the pooled comparison. The change in Sentence-BERT's ranking across years shows why the evaluation reports both yearly and pooled error on the same filings. Table~\ref{tab:paragraph-predictions} shows how the models performed on individual filings, including the high observed volatility for NVIDIA and Tesla in the 2025 holdout.
+
+\begin{table}[!htbp]
+\caption{Paragraph-change forecast MAE in annualized percentage points. Both text models include recent volatility.}
+\label{tab:pilot}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Holdout & Recent volatility & TF-IDF & Sentence-BERT \\
+\midrule
+2025 & 13.55 & 11.33 & 14.83 \\
+2026 & 5.72 & 4.48 & 4.64 \\
+All holdouts & 9.64 & 7.90 & 9.73 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/paragraph-forecast-error.pdf}
+\caption{Pooled MAE across 10 annual holdout filings. Both text forecasts add paragraph-change features to the recent-volatility baseline.}
+\label{fig:paragraph-forecast-error}
+\end{figure}
+
+\subsection{Alignment Review}
+
+Table~\ref{tab:alignment-examples} shows four cases where one method found a high-scoring match and the other left the chunk unmatched. In Meta's MD\&A, Sentence-BERT paired two passages about other revenue in the Family of Apps segment. The fiscal 2024 passage highlighted WhatsApp Business Platform revenue, and the fiscal 2025 passage identified paid messaging and Meta Verified subscriptions as revenue drivers. In Alphabet's MD\&A, TF-IDF matched two passages that described the same factors behind traffic acquisition costs. Reading these passages side by side shows how a disclosure can stay on the same topic while changing the details it reports.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We extracted MD\&A and Risk Factors from 100 SEC filings and used 20 pairs of consecutive annual reports to test whether changes in those disclosures improve forecasts of post-filing stock volatility. Across 10 held-out filings from five issuers, adding TF-IDF paragraph-change features to recent volatility reduced mean absolute error from 9.64 to 7.90 annualized percentage points, with lower error in both holdout years. Sentence-BERT improved the forecast in 2026 and had a pooled error of 9.73, slightly above the recent-volatility baseline (Table~\ref{tab:pilot}).
+
+The same five issuers appeared in training and testing, and Alphabet's two filings accounted for roughly two-thirds of the total reduction in absolute error from adding TF-IDF. Performance on new issuers remains untested. Because each text model combines MD\&A and Risk Factors, the experiment cannot isolate either section's contribution.
+
+The frozen Sentence-BERT encoder can recognize that two passages discuss the same topic even when their wording changes. That helps align revised disclosures, but the resulting cosine distance may understate a change in a specific detail. In the Meta example, Sentence-BERT gave the two revenue passages a cosine similarity of 0.968 even though they named different revenue drivers. TF-IDF weights exact words and phrases, so changes in such details may stand out against language that issuers reuse from year to year. The shared similarity cutoff could also affect the methods differently because they can assign different scores to the same passages. This work leaves open how much each effect contributed to the forecast gap.
+
+\section{Future Work}
+\label{sec:future-work}
+
+Future work could repeat the annual forecast comparison on a larger set of companies across more sectors and compare forecast errors across more holdout years. Along with that, labeling which passages discuss the same topic and which contain a larger revision can help us understand why the two methods produce different forecast results. Also a longer forecast from to 30 or 60 days would show if changes in disclosure language improve forecasts over longer periods of time.
+\appendices
+
+\section{Extraction and Pairing Records}
+
+Table~\ref{tab:preview} shows the opening text and word counts of the first five extracted filings. The short quarterly extracts can be traced through the source checks in Table~\ref{tab:short-audit} and the examples in Table~\ref{tab:quarterly-examples}. Table~\ref{tab:pair-preview} gives the first five annual matches with their price windows. Table~\ref{tab:annual-risk-phrases} lists example phrases from the five largest whole-section Risk Factors changes.
+
+\begin{table}[H]
+\caption{Extraction preview for the first five filings in filing-date order.}
+\label{tab:preview}
+\centering
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}YY@{}}
+\toprule
+\multicolumn{2}{l}{NVDA 10-Q, 2021-11-22} \\
+\emph{MD\&A} (5,153 words) & \emph{Risk Factors} (5,207 words) \\
+ITEM 2. MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS Forward-Looking Statements This Quarterly Repo\ldots{} & ITEM 1A. RISK FACTORS Other than the risk factors listed below, there have been no material changes from the risk factors previously describ\ldots{} \\
+\addlinespace
+\multicolumn{2}{l}{GOOGL 10-K, 2022-02-02} \\
+\emph{MD\&A} (7,666 words) & \emph{Risk Factors} (11,583 words) \\
+ITEM 7.MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS Please read the following discussion and analys\ldots{} & ITEM 1A.RISK FACTORS Our operations and financial results are subject to various risks and uncertainties, including but not limited to those\ldots{} \\
+\addlinespace
+\multicolumn{2}{l}{META 10-K, 2022-02-03} \\
+\emph{MD\&A} (9,782 words) & \emph{Risk Factors} (26,157 words) \\
+Item 7.Management's Discussion and Analysis of Financial Condition and Results of Operations You should read the following discussion of our\ldots{} & Item 1A.Risk Factors Certain factors may have a material adverse effect on our business, financial condition, and results of operations. You\ldots{} \\
+\addlinespace
+\multicolumn{2}{l}{AMZN 10-K, 2022-02-04} \\
+\emph{MD\&A} (6,780 words) & \emph{Risk Factors} (7,681 words) \\
+Item 7. Management's Discussion and Analysis of Financial Condition and Results of Operations Forward-Looking Statements This Annual Report\ldots{} & Item 1A. Risk Factors Please carefully consider the following discussion of significant factors, events, and uncertainties that make an inve\ldots{} \\
+\addlinespace
+\multicolumn{2}{l}{TSLA 10-K, 2022-02-07} \\
+\emph{MD\&A} (8,492 words) & \emph{Risk Factors} (13,361 words) \\
+ITEM 7. MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS The following discussion and analysis should b\ldots{} & ITEM 1A. RISK FACTORS You should carefully consider the risks described below together with the other information set forth in this report,\ldots{} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\caption{Source checks for all 17 short quarterly Risk Factors references.}
+\label{tab:short-audit}
+\centering
+\footnotesize
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Ticker & Accession & \shortstack{Source\\match} & \shortstack{Legal Proceedings\\reference} \\
+\midrule
+GOOGL & \texttt{0001652044-22-000029} & Yes & No \\
+GOOGL & \texttt{0001652044-22-000071} & Yes & No \\
+TSLA & \texttt{0000950170-23-013890} & Yes & No \\
+GOOGL & \texttt{0001652044-23-000045} & Yes & No \\
+TSLA & \texttt{0000950170-23-033872} & Yes & No \\
+GOOGL & \texttt{0001652044-23-000070} & Yes & No \\
+TSLA & \texttt{0001628280-23-034847} & Yes & No \\
+GOOGL & \texttt{0001652044-23-000094} & Yes & No \\
+TSLA & \texttt{0001628280-24-017503} & Yes & No \\
+TSLA & \texttt{0001628280-24-032662} & Yes & No \\
+TSLA & \texttt{0001628280-24-043486} & Yes & No \\
+GOOGL & \texttt{0001652044-25-000043} & Yes & Yes \\
+GOOGL & \texttt{0001652044-25-000062} & Yes & Yes \\
+GOOGL & \texttt{0001652044-25-000091} & Yes & Yes \\
+TSLA & \texttt{0001628280-26-026673} & Yes & No \\
+TSLA & \texttt{0001628280-26-049270} & Yes & No \\
+TSLA & \texttt{0001628280-26-066775} & Yes & No \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{Latest flagged quarterly Risk Factors extract for each issuer with short references. Excerpts reproduce the notebook's first 240 characters.}
+\label{tab:quarterly-examples}
+\centering
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}Y@{}}
+\toprule
+\textbf{GOOGL, 2025-10-30} (96 words) \\
+\texttt{0001652044-25-000091} \\
+ITEM 1A.RISK FACTORS Our operations and financial results are subject to various risks and uncertainties, including but not limited to those described in Part I, Item 1A, "Risk Factors" in our Annual Report on Form 10-K for the year ended D\ldots{} \\
+\addlinespace
+\textbf{TSLA, 2026-10-22} (52 words) \\
+\texttt{0001628280-26-066775} \\
+ITEM 1A. RISK FACTORS Our operations and financial results are subject to various risks and uncertainties, including the factors discussed in Part I, Item 1A, Risk Factors in our Annual Report on Form 10-K for the year ended December 31, 20\ldots{} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\caption{First five annual matches with both price windows. Each row group lists current then prior accession. Volatility is annualized percent.}
+\label{tab:pair-preview}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Current filing & Pre-filing & Post-filing \\
+\midrule
+\textbf{TSLA, 2023-01-31} & 89.65 & 59.94 \\
+\texttt{0000950170-23-001409} &  &  \\
+\texttt{0000950170-22-000796} &  &  \\
+\addlinespace
+\textbf{META, 2023-02-02} & 31.10 & 37.88 \\
+\texttt{0001326801-23-000013} &  &  \\
+\texttt{0001326801-22-000018} &  &  \\
+\addlinespace
+\textbf{AMZN, 2023-02-03} & 41.65 & 25.92 \\
+\texttt{0001018724-23-000004} &  &  \\
+\texttt{0001018724-22-000005} &  &  \\
+\addlinespace
+\textbf{GOOGL, 2023-02-03} & 39.52 & 42.03 \\
+\texttt{0001652044-23-000016} &  &  \\
+\texttt{0001652044-22-000019} &  &  \\
+\addlinespace
+\textbf{NVDA, 2023-02-24} & 72.10 & 37.78 \\
+\texttt{0001045810-23-000017} &  &  \\
+\texttt{0001045810-22-000036} &  &  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{Five largest whole-section annual Risk Factors distances. Each group lists current and prior accessions and up to three highly weighted bigrams absent from the prior filing.}
+\label{tab:annual-risk-phrases}
+\centering
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}Yr@{}}
+\toprule
+Filing pair and current bigrams & Distance \\
+\midrule
+\textbf{NVDA, 2023-02-24} & 0.140936 \\
+\multicolumn{2}{@{}l@{}}{\texttt{0001045810-23-000017}\enspace / \enspace \texttt{0001045810-22-000036}} \\
+\multicolumn{2}{@{}p{\columnwidth}@{}}{new license, ai cloud, license requirements} \\
+\addlinespace
+\textbf{NVDA, 2024-02-21} & 0.090923 \\
+\multicolumn{2}{@{}l@{}}{\texttt{0001045810-24-000029}\enspace / \enspace \texttt{0001045810-23-000017}} \\
+\multicolumn{2}{@{}p{\columnwidth}@{}}{corporate sustainability, software services, integrators distributors} \\
+\addlinespace
+\textbf{GOOGL, 2023-02-03} & 0.088331 \\
+\multicolumn{2}{@{}l@{}}{\texttt{0001652044-23-000016}\enspace / \enspace \texttt{0001652044-22-000019}} \\
+\multicolumn{2}{@{}p{\columnwidth}@{}}{tensions armed, geopolitical tensions, armed conflicts} \\
+\addlinespace
+\textbf{TSLA, 2026-01-29} & 0.067068 \\
+\multicolumn{2}{@{}l@{}}{\texttt{0001628280-26-003952}\enspace / \enspace \texttt{0001628280-25-003063}} \\
+\multicolumn{2}{@{}p{\columnwidth}@{}}{product goals, performance award, ceo performance} \\
+\addlinespace
+\textbf{NVDA, 2025-02-26} & 0.054775 \\
+\multicolumn{2}{@{}l@{}}{\texttt{0001045810-25-000023}\enspace / \enspace \texttt{0001045810-24-000029}} \\
+\multicolumn{2}{@{}p{\columnwidth}@{}}{diffusion ifr, ai diffusion, covered products} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Filing-Level Forecasts and Alignments}
+
+Tables~\ref{tab:paragraph-predictions} and~\ref{tab:earlier-predictions} list observed volatility and the estimates for each held-out filing. Table~\ref{tab:alignment-examples} gives the chunk excerpts and identifies the filings used for the comparison.
+
+\begin{table}[H]
+\caption{Holdout predictions for the paragraph-change models (annualized percent). The filing date identifies the holdout year.}
+\label{tab:paragraph-predictions}
+\centering
+\footnotesize
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Ticker & Filing date & Observed & Recent & TF-IDF & SBERT \\
+\midrule
+META & 2025-01-30 & 24.45 & 34.02 & 31.61 & 32.79 \\
+\multicolumn{6}{@{}l}{\texttt{0001326801-25-000017}} \\
+TSLA & 2025-01-30 & 57.23 & 39.30 & 36.16 & 30.60 \\
+\multicolumn{6}{@{}l}{\texttt{0001628280-25-003063}} \\
+GOOGL & 2025-02-05 & 24.32 & 33.95 & 27.19 & 28.05 \\
+\multicolumn{6}{@{}l}{\texttt{0001652044-25-000014}} \\
+AMZN & 2025-02-07 & 26.60 & 32.61 & 23.60 & 36.43 \\
+\multicolumn{6}{@{}l}{\texttt{0001018724-25-000004}} \\
+NVDA & 2025-02-26 & 63.23 & 38.60 & 40.72 & 37.63 \\
+\multicolumn{6}{@{}l}{\texttt{0001045810-25-000023}} \\
+META & 2026-01-29 & 26.13 & 34.22 & 35.78 & 34.51 \\
+\multicolumn{6}{@{}l}{\texttt{0001628280-26-003942}} \\
+TSLA & 2026-01-29 & 31.41 & 35.93 & 32.34 & 31.85 \\
+\multicolumn{6}{@{}l}{\texttt{0001628280-26-003952}} \\
+GOOGL & 2026-02-05 & 24.46 & 31.25 & 26.79 & 30.45 \\
+\multicolumn{6}{@{}l}{\texttt{0001652044-26-000018}} \\
+AMZN & 2026-02-06 & 26.59 & 34.09 & 31.43 & 31.30 \\
+\multicolumn{6}{@{}l}{\texttt{0001018724-26-000004}} \\
+NVDA & 2026-02-25 & 35.04 & 36.77 & 39.67 & 38.73 \\
+\multicolumn{6}{@{}l}{\texttt{0001045810-26-000021}} \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\parbox{\columnwidth}{\footnotesize Recent denotes recent volatility alone. TF-IDF and SBERT (Sentence-BERT) each add paragraph-change features.}
+\end{table}
+
+\begin{table}[H]
+\caption{Holdout predictions for the whole-section experiment (annualized percent). See Table~\ref{tab:paragraph-predictions} for the same filing accessions.}
+\label{tab:earlier-predictions}
+\centering
+\footnotesize
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Ticker & Filing date & Obs. & Median & MD\&A & Risk & Both \\
+\midrule
+META & 2025-01-30 & 24.45 & 37.88 & 37.86 & 37.95 & 37.89 \\
+TSLA & 2025-01-30 & 57.23 & 37.88 & 47.59 & 48.92 & 48.24 \\
+GOOGL & 2025-02-05 & 24.32 & 37.88 & 34.76 & 35.39 & 35.00 \\
+AMZN & 2025-02-07 & 26.60 & 37.88 & 32.68 & 32.92 & 32.78 \\
+NVDA & 2025-02-26 & 63.23 & 37.88 & 43.87 & 42.91 & 43.42 \\
+META & 2026-01-29 & 26.13 & 37.88 & 37.74 & 37.88 & 37.79 \\
+TSLA & 2026-01-29 & 31.41 & 37.88 & 47.43 & 48.18 & 47.80 \\
+GOOGL & 2026-02-05 & 24.46 & 37.88 & 35.05 & 35.63 & 35.28 \\
+AMZN & 2026-02-06 & 26.59 & 37.88 & 33.37 & 32.98 & 33.17 \\
+NVDA & 2026-02-25 & 35.04 & 37.88 & 44.00 & 43.07 & 43.56 \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\parbox{\columnwidth}{\footnotesize Median is the training-median baseline. Risk uses Risk Factors, and Both uses both sections.}
+\end{table}
+
+\begin{table}[H]
+\caption{Four high-scoring held-out chunks matched by only one method. Each group identifies the current chunk by its one-based position and gives the matching method and cosine similarity.}
+\label{tab:alignment-examples}
+\centering
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}YY@{}}
+\toprule
+Current filing excerpt & Prior filing excerpt \\
+\midrule
+\multicolumn{2}{l}{\textbf{GOOGL, MD\&A, chunk 12} (TF-IDF, 0.781)} \\
+\texttt{0001652044-26-000018} & \texttt{0001652044-25-000014} \\
+shift from Google Network properties to Google Search \& other properties. Our TAC rate will continue to be affected by changes in device mix; geographic mix; partner agreement terms; partner mix; the percentage of queries channeled thro\ldots{} & We expect TAC paid to our distribution partners and Google Network partners to increase as our revenues grow and TAC as a percentage of our advertising revenues ("TAC rate") to be affected by changes in device mix; geographic mix; partn\ldots{} \\
+\addlinespace\midrule
+\multicolumn{2}{l}{\textbf{NVDA, Risk Factors, chunk 62} (TF-IDF, 0.774)} \\
+\texttt{0001045810-26-000021} & \texttt{0001045810-25-000023} \\
+products as fast as forecasted, both impacting the timing of our revenue and supply chain cost. While we have managed prior product transitions and have sold multiple product architectures at the same time, these transitions are difficu\ldots{} & We incur significant engineering development resources for new products, and changes to our product roadmap may impact our ability to develop other products or adequately manage our supply chain cost. Customers may delay purchasing exis\ldots{} \\
+\addlinespace\midrule
+\multicolumn{2}{l}{\textbf{META, MD\&A, chunk 76} (Sentence-BERT, 0.968)} \\
+\texttt{0001628280-26-003942} & \texttt{0001326801-25-000017} \\
+FoA other revenue in 2025 increased \$862 million, or 50\%, compared to 2024. The increase was mostly driven by paid messaging from WhatsApp and Meta Verified subscriptions. & FoA other revenue in 2024 increased \$664 million, or 63\%, compared to 2023. The increase was primarily driven by WhatsApp Business Platform revenue. \\
+\addlinespace\midrule
+\multicolumn{2}{l}{\textbf{META, MD\&A, chunk 94} (Sentence-BERT, 0.952)} \\
+\texttt{0001326801-25-000017} & \texttt{0001326801-24-000012} \\
+RL loss from operations in 2024 increased \$1.61 billion, or 10\%, compared to 2023, driven by an increase in RL costs and expenses. RL costs and expenses increased primarily due to increases in employee compensation and infrastructure co\ldots{} & RL loss from operations in 2023 increased \$2.40 billion, or 18\%, compared to 2022. The increase in loss was mainly due to an increase in payroll and related expenses and a decrease in RL revenue. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\bibliographystyle{IEEEtran}
+\bibliography{ref}
+
+\end{document}

@@ -4,3 +4,6 @@ __pycache__/
 .env
 .DS_Store
 /data/sec/
+/data/models/
+/nvim.log
+/project-overview.md

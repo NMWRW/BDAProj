@@ -24,16 +24,18 @@ RETRYABLE = {429, 500, 502, 503, 504}
 
 def arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    company = parser.add_mutually_exclusive_group(required=True)
-    company.add_argument("--cik", help="Company CIK, with or without leading zeros")
-    company.add_argument("--ticker", help="Exact SEC-listed ticker, e.g. AAPL")
+    parser.add_argument("--cik", help="Company CIK, with or without leading zeros")
+    parser.add_argument("--ticker", help="Ticker to look up, or the price symbol if a CIK is supplied")
     parser.add_argument("--user-agent", default=os.environ.get("SEC_USER_AGENT"),
                         help="Application name and contact email; defaults to SEC_USER_AGENT")
     parser.add_argument("--output", type=Path,
                         default=Path(__file__).resolve().parents[1] / "data/sec")
     parser.add_argument("--forms", nargs="+", default=list(FORMS),
                         help="Exact form names; amendments must be requested explicitly")
-    parser.add_argument("--limit-per-form", type=int, default=1)
+    limit = parser.add_mutually_exclusive_group()
+    limit.add_argument("--limit-per-form", type=int, default=1)
+    limit.add_argument("--all-matching", dest="limit_per_form", action="store_const", const=None,
+                       help="Select all matches within a specified filing-date range")
     parser.add_argument("--accession", action="append", default=[],
                         help="Exact accession; repeat to select multiple filings")
     parser.add_argument("--from-date", help="Inclusive filing-date lower bound, YYYY-MM-DD")
@@ -45,7 +47,10 @@ def arguments(argv=None):
     parser.add_argument("--min-interval", type=float, default=0.2,
                         help="Seconds between requests; default 0.2 (5/sec per process)")
     parser.add_argument("--combined", type=bool, default=False, help="If True, filings are combined and ordered by filing date and accession number. Used when retrieving multiple form types")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if not (args.cik or args.ticker):
+        parser.error("specify --cik or --ticker")
+    return args
 
 
 def validate(args):
@@ -53,7 +58,8 @@ def validate(args):
         raise ValueError("CIK must contain 1–10 digits and be greater than zero")
     if args.ticker and not re.fullmatch(r"[A-Za-z0-9.-]{1,20}", args.ticker):
         raise ValueError("Invalid ticker")
-    if (args.limit_per_form < 1 or not math.isfinite(args.min_interval)
+    if (args.limit_per_form is not None and args.limit_per_form < 1
+            or not math.isfinite(args.min_interval)
             or args.min_interval < 0.1):
         raise ValueError("Use --limit-per-form >= 1 and a finite --min-interval >= 0.1")
     if (not args.user_agent or any(c in args.user_agent for c in "\r\n")
@@ -67,6 +73,8 @@ def validate(args):
             datetime.strptime(value, "%Y-%m-%d")
     if args.from_date and args.as_of and args.from_date > args.as_of:
         raise ValueError("--from-date must be on or before --as-of")
+    if args.limit_per_form is None and not (args.from_date and args.as_of):
+        raise ValueError("--all-matching requires --from-date and --as-of")
     if args.accession and (args.from_date or args.as_of):
         raise ValueError("Choose explicit accessions or a filing-date range, not both")
     for form in args.forms:
@@ -169,8 +177,8 @@ def select_filingsOrdered(rows, forms, limit_per_form, accessions, as_of, from_d
         matches = [r for r in rows if r["form"] in forms and
                    (as_of is None or r["filingDate"] <= as_of) and
                    (from_date is None or r["filingDate"] >= from_date)]
-        matches = sorted(matches, key=lambda r: (r["filingDate"], r["accessionNumber"]), reverse=True)[:limit_per_form]
-        selected = matches[:limit_per_form]
+        selected = sorted(matches, key=lambda r: (r["filingDate"], r["accessionNumber"]),
+                          reverse=True)[:limit_per_form]
     selected.sort(
         key=lambda r: (r["filingDate"], r["accessionNumber"])
     )
@@ -246,7 +254,8 @@ def acquire(args, client=None):
         "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
         "selection": {"forms": args.forms, "limit_per_form": args.limit_per_form,
                       "accessions": args.accession, "from_date": args.from_date,
-                      "as_of": args.as_of, "include_history": args.include_history},
+                      "as_of": args.as_of, "include_history": args.include_history,
+                      "combined": args.combined},
         "filings": [], "api_files": [], "warnings": [],
     }
 
@@ -281,7 +290,7 @@ def acquire(args, client=None):
                 history = save_api(f"https://data.sec.gov/submissions/{name}", name)
                 rows.extend(filing_rows(history))
         rows = list({row["accessionNumber"]: row for row in reversed(rows)}.values())
-        if(args.combined):
+        if args.combined:
             selected = select_filingsOrdered(rows, args.forms, args.limit_per_form,
                                              args.accession, args.as_of, args.from_date)
         else:
@@ -290,7 +299,11 @@ def acquire(args, client=None):
         if not selected:
             raise ValueError("No matching filings; check selection or try --include-history")
         manifest["selected_accessions"] = [r["accessionNumber"] for r in selected]
-        if not args.accession:
+        if args.limit_per_form is not None and not args.accession and args.combined:
+            if len(selected) < args.limit_per_form:
+                manifest["warnings"].append(
+                    f"Requested {args.limit_per_form} filings total; found {len(selected)}")
+        elif args.limit_per_form is not None and not args.accession:
             for form in dict.fromkeys(args.forms):
                 count = sum(r["form"] == form for r in selected)
                 if count < args.limit_per_form:

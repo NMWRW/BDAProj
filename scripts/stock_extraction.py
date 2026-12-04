@@ -2,11 +2,21 @@
 
 import json
 import argparse
+from bisect import bisect_right
+from hashlib import sha256
+import math
 import pandas as pd
 import os
 import requests
 from pathlib import Path
 from datetime import date, timedelta
+import tempfile
+
+
+POST_FILING_CLOSES = 21
+PRICE_BUFFER_DAYS = 45
+PRICE_PROVIDER = "Twelve Data"
+PRICE_ADJUSTMENT = "splits"
 
 
 # ============================================================
@@ -19,29 +29,18 @@ def load_input_data(manifest_path):
 
     with open(manifest_path, "r", encoding="utf-8") as file:
         manifest = json.load(file)
+    if manifest.get("status") != "complete":
+        raise ValueError(f"SEC manifest is not complete: {manifest_path}")
 
     # Extract company information
     ticker = manifest["ticker"]
     company = manifest.get("company", ticker)
     cik = manifest["cik"]
 
-    # Get filings with valid reporting dates
-    all_filings = [
-        filing for filing in manifest["filings"]
-        if filing.get("reportDate")
-    ]
-
-    if not all_filings:
-        raise ValueError("No filings with reporting dates found.")
-
-    # Keep only 10-Q and 10-K filings
     filings = [
-        filing for filing in all_filings
-        if filing.get("form") in ["10-Q", "10-K"]
+        filing for filing in manifest["filings"]
+        if filing.get("form") in {"10-Q", "10-K"}
     ]
-
-    # Sort filings chronologically
-    filings.sort(key=lambda x: x["reportDate"])
 
     if not filings:
         raise ValueError("No 10-Q or 10-K filings found.")
@@ -68,47 +67,83 @@ def get_stock_data(symbol, start_date, end_date):
 
     params = {
         "symbol": symbol,
+        "country": "United States",
         "interval": "1day",
-        "start_date": start_date,
-        "end_date": end_date,
         "order": "ASC",
         "format": "JSON",
-        "apikey": api_key
+        "adjust": PRICE_ADJUSTMENT,
     }
+    headers = {"Authorization": f"apikey {api_key}"}
+    start, end = date.fromisoformat(start_date), date.fromisoformat(end_date)
+    if start > end:
+        raise ValueError("Stock start date must be on or before the end date")
 
-    response = requests.get(url, params=params, timeout=30)
-    response.raise_for_status()
+    records = {}
+    while start <= end:
+        # A daily request fits in the provider's 5,000-row limit across this interval.
+        stop = start + timedelta(days=min(4999, (end - start).days))
+        response = requests.get(url, params={**params, "start_date": start.isoformat(),
+                                            "end_date": stop.isoformat()},
+                                headers=headers, timeout=30)
+        response.raise_for_status()
+        data = response.json()
+        if data.get("status") == "error" or not isinstance(data.get("values"), list):
+            message = str(data.get("message", "missing time-series values")).replace(api_key, "[redacted]")
+            raise RuntimeError(f"Twelve Data error: {message}")
 
-    data = response.json()
+        for record in data["values"]:
+            day = date.fromisoformat(record["datetime"])
+            if not start <= day <= stop:
+                raise ValueError(f"Twelve Data returned {day} outside the requested range for {symbol}")
+            row = {"date": day.isoformat(), **{key: record.get(key)
+                                             for key in ("open", "high", "low", "close", "volume")}}
+            if day in records and records[day] != row:
+                raise ValueError(f"Twelve Data returned conflicting rows for {symbol} on {day}")
+            records[day] = row
+        if stop == end:
+            break
+        start = stop + timedelta(days=1)
 
-    # Check for API errors
-    if data.get("status") == "error" or "values" not in data:
-        raise RuntimeError(
-            f"Twelve Data error: {data.get('message', data)}"
-        )
-
-    stock_data = []
-
-    # Convert API records into the format used by the reports
-    for record in data["values"]:
-
-        stock_data.append({
-            "date": record["datetime"],
-            "open": record.get("open"),
-            "high": record.get("high"),
-            "low": record.get("low"),
-            "close": record.get("close"),
-            "volume": record.get("volume")
-        })
-
-    # Keep records in chronological order
-    stock_data.sort(key=lambda x: x["date"])
+    stock_data = [records[day] for day in sorted(records)]
 
     print(
         f"Retrieved {len(stock_data)} daily records "
         f"for {symbol}."
     )
     return stock_data
+
+
+def post_filing_coverage(filings, stock_data):
+    """Check the same first 21 recorded closes used for the notebook outcome."""
+    closes = {row["date"]: row["close"] for row in stock_data}
+    dates = sorted(closes)
+    coverage = []
+    for filing in filings:
+        filing_date = filing["filingDate"]
+        first = bisect_right(dates, filing_date)
+        window = dates[first:first + POST_FILING_CLOSES]
+        valid = sum(valid_close(closes[day]) for day in window)
+        if not dates or filing_date < dates[0]:
+            status = "missing_start_coverage"
+        elif len(window) < POST_FILING_CLOSES:
+            status = "fewer_than_21_closes"
+        elif valid < POST_FILING_CLOSES:
+            status = "invalid_close"
+        else:
+            status = "complete"
+        coverage.append({"accession": filing["accessionNumber"], "form": filing["form"],
+                         "filing_date": filing_date, "first_close_date": window[0] if window else None,
+                         "last_close_date": window[-1] if window else None,
+                         "recorded_closes": len(window), "valid_closes": valid, "status": status})
+    return coverage
+
+
+def valid_close(value):
+    try:
+        close = float(value)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(close) and close > 0
 
 
 def get_stock_date_range(fiscal_years):
@@ -507,12 +542,17 @@ def build_stock_report(
 # ============================================================
 
 def save_json(output_path, data):
-    #Save data to a formatted JSON file.
-
-    with open(output_path, "w", encoding="utf-8") as file:
-        json.dump(data, file, indent=4)
-
+    body = (json.dumps(data, indent=4) + "\n").encode("utf-8")
+    with tempfile.NamedTemporaryFile(dir=output_path.parent, suffix=".part", delete=False) as file:
+        temporary = Path(file.name)
+        try:
+            file.write(body)
+            file.close()
+            temporary.replace(output_path)
+        finally:
+            temporary.unlink(missing_ok=True)
     print(f"Saved: {output_path.name}")
+    return sha256(body).hexdigest()
 
 
 # ============================================================
@@ -794,7 +834,7 @@ def create_fiscal_reports(
 # MAIN PROCESSING
 # ============================================================
 
-def process_stock_data(manifest_path):
+def process_stock_data(manifest_path, *, prices_through=None):
     # Process SEC filings and save quarterly and yearly reports.
 
     manifest_path = Path(manifest_path).expanduser().resolve()
@@ -825,8 +865,11 @@ def process_stock_data(manifest_path):
     # Calculate reporting periods and fiscal years
     # --------------------------------------------------------
 
-    reporting_periods = get_reporting_periods(filings)
-    fiscal_years = get_fiscal_years(filings)
+    fiscal_filings = sorted((filing for filing in filings if filing.get("reportDate")),
+                            key=lambda filing: filing["reportDate"])
+    reporting_periods = get_reporting_periods(fiscal_filings)
+    fiscal_years = (get_fiscal_years(fiscal_filings)
+                    if any(filing["form"] == "10-Q" for filing in fiscal_filings) else [])
 
     print(f"\nReporting periods found: {len(reporting_periods)}")
     print(f"Fiscal years found: {len(fiscal_years)}")
@@ -835,7 +878,12 @@ def process_stock_data(manifest_path):
     # Determine complete stock data date range
     # --------------------------------------------------------
 
-    data_start, data_end = get_stock_date_range(fiscal_years)
+    filing_dates = [date.fromisoformat(filing["filingDate"]) for filing in filings]
+    data_start = min(filing_dates) - timedelta(days=PRICE_BUFFER_DAYS)
+    if fiscal_years:
+        fiscal_start, _ = get_stock_date_range(fiscal_years)
+        data_start = min(data_start, fiscal_start)
+    data_end = prices_through or min(date.today(), max(filing_dates) + timedelta(days=PRICE_BUFFER_DAYS))
 
     print(
         f"\nStock Data Date Range: "
@@ -866,7 +914,8 @@ def process_stock_data(manifest_path):
         output_dir / "historical_stock_data.json"
     )
 
-    save_json(historical_data_path, stock_data)
+    history_digest = save_json(historical_data_path, stock_data)
+    coverage = post_filing_coverage(filings, stock_data)
 
     # --------------------------------------------------------
     # Create quarterly and yearly reports
@@ -891,6 +940,10 @@ def process_stock_data(manifest_path):
         "ticker": ticker,
         "stock_data_start": data_start.isoformat(),
         "stock_data_end": data_end.isoformat(),
+        "stock_data_provider": PRICE_PROVIDER,
+        "stock_data_adjustment": PRICE_ADJUSTMENT,
+        "stock_data_sha256": history_digest,
+        "post_filing_windows": coverage,
         "reporting_periods": reporting_periods,
         "fiscal_years": fiscal_year_details
     }
@@ -933,7 +986,6 @@ def process_stock_data(manifest_path):
 
 def main(argv=None):
     #Parse command-line arguments and execute processing.
-    print("running script")
     parser = argparse.ArgumentParser(
         description=(
             "Generate stock reports from an SEC manifest."
@@ -945,10 +997,16 @@ def main(argv=None):
         type=Path,
         help="Path to the SEC manifest.json file."
     )
+    parser.add_argument("--prices-through", type=date.fromisoformat,
+                        help="Inclusive final price date (YYYY-MM-DD)")
 
     args = parser.parse_args(argv)
 
-    process_stock_data(args.input)
+    report = process_stock_data(args.input, prices_through=args.prices_through)
+    incomplete = [row for row in report["post_filing_windows"] if row["status"] != "complete"]
+    for row in incomplete:
+        print(f"{row['accession']}: {row['status']}")
+    return int(bool(incomplete))
 
 
 # ============================================================
@@ -956,4 +1014,4 @@ def main(argv=None):
 # ============================================================
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -17,6 +17,7 @@ spec.loader.exec_module(sec)
 
 CIK = "0000320193"
 BASE = f"https://data.sec.gov/submissions/CIK{CIK}.json"
+TICKERS = "https://www.sec.gov/files/company_tickers.json"
 UA = "BDA research contact@example.com"
 
 
@@ -31,7 +32,7 @@ def columns(rows):
 
 class FakeClient:
     def __init__(self, responses):
-        self.responses = responses
+        self.responses = {TICKERS: {"0": {"ticker": "AAPL", "cik_str": int(CIK)}}, **responses}
         self.urls = []
 
     def get(self, url):
@@ -156,7 +157,7 @@ class AcquisitionTests(unittest.TestCase):
 
     def test_ticker_lookup_is_exact_and_case_insensitive(self):
         args = sec.arguments(["--ticker", "aapl", "--user-agent", UA])
-        client = FakeClient({"https://www.sec.gov/files/company_tickers.json": {
+        client = FakeClient({TICKERS: {
             "0": {"ticker": "AAPL", "cik_str": int(CIK)}}})
         self.assertEqual(sec.resolve_cik(args, client), CIK)
         args.ticker = "AAP"
