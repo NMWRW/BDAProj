@@ -1,0 +1,106 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\citation{Farimani2022}
+\citation{Gupta2023}
+\citation{Reimers2019}
+\@writefile{toc}{\contentsline {section}{\numberline {I}Introduction}{1}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {II}Related work }{1}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {III}Problem Statement}{1}{section.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {IV}Data Sources}{1}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-A}}SEC EDGAR Filings}{1}{subsection.4.1}\protected@file@percent }
+\citation{SECEdgarAPI}
+\@writefile{lot}{\contentsline {table}{\numberline {I}{\ignorespaces Pilot EDGAR filings by issuer and form.}}{2}{table.1}\protected@file@percent }
+\newlabel{tab:cohort}{{I}{2}{Pilot EDGAR filings by issuer and form}{table.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}Financial Market Data}{2}{subsection.4.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {II}{\ignorespaces Daily price coverage. CIKs appear in Table~\ref {tab:cohort}.}}{2}{table.2}\protected@file@percent }
+\newlabel{tab:prices}{{II}{2}{Daily price coverage. CIKs appear in Table~\ref {tab:cohort}}{table.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {V}Methodology}{2}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-A}}Data Acquisition}{2}{subsection.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-B}}Document Parsing}{2}{subsection.5.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {III}{\ignorespaces Section identifiers used to extract annual and quarterly disclosures.}}{2}{table.3}\protected@file@percent }
+\newlabel{tab:items}{{III}{2}{Section identifiers used to extract annual and quarterly disclosures}{table.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Workflow, from data acquisition and paragraph alignment through chronological evaluation. The scorecard pools forecast errors across ten held-out annual filings.}}{3}{figure.1}\protected@file@percent }
+\newlabel{fig:methodology-workflow}{{1}{3}{Workflow, from data acquisition and paragraph alignment through chronological evaluation. The scorecard pools forecast errors across ten held-out annual filings}{figure.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Document parsing workflow. The parser uses heading evidence to locate MD\&A and Risk Factors in filing order. Prose from layout tables stays with the section narrative. The diagnostics record section boundaries and extraction decisions for source checks.}}{3}{figure.2}\protected@file@percent }
+\newlabel{fig:document-parsing}{{2}{3}{Document parsing workflow. The parser uses heading evidence to locate MD\&A and Risk Factors in filing order. Prose from layout tables stays with the section narrative. The diagnostics record section boundaries and extraction decisions for source checks}{figure.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-C}}Extraction Coverage}{4}{subsection.5.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {IV}{\ignorespaces Extraction audit by form and section. Risk denotes Risk Factors.}}{4}{table.4}\protected@file@percent }
+\newlabel{tab:audit}{{IV}{4}{Extraction audit by form and section. Risk denotes Risk Factors}{table.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {V}{\ignorespaces MD\&A extraction coverage by issuer and form.}}{4}{table.5}\protected@file@percent }
+\newlabel{tab:mdna-coverage}{{V}{4}{MD\&A extraction coverage by issuer and form}{table.5}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {VI}{\ignorespaces Risk Factors extraction coverage by form.}}{4}{table.6}\protected@file@percent }
+\newlabel{tab:risk-coverage}{{VI}{4}{Risk Factors extraction coverage by form}{table.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces MD\&A coverage and length. (a) Extracted filings by year and form. (b) The distribution of word counts per filing by form.}}{4}{figure.3}\protected@file@percent }
+\newlabel{fig:mdna-coverage-length}{{3}{4}{MD\&A coverage and length. (a) Extracted filings by year and form. (b) The distribution of word counts per filing by form}{figure.3}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {VII}{\ignorespaces MD\&A word counts by issuer and form.}}{4}{table.7}\protected@file@percent }
+\newlabel{tab:mdna-length}{{VII}{4}{MD\&A word counts by issuer and form}{table.7}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-D}}Exploratory Text Analysis}{4}{subsection.5.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Quarterly Risk Factors by issuer. A short 10-K reference contains at most 100 words and refers to an annual report or Form 10-K. The remaining sections contain other extracted text.}}{5}{figure.4}\protected@file@percent }
+\newlabel{fig:quarterly-risk-references}{{4}{5}{Quarterly Risk Factors by issuer. A short 10-K reference contains at most 100 words and refers to an annual report or Form 10-K. The remaining sections contain other extracted text}{figure.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {VIII}{\ignorespaces The eight most widespread MD\&A words and two-word terms by form. Each listed term occurred in all 25 annual or all 75 quarterly filings in its group. Ties are ordered by total occurrences.}}{5}{table.8}\protected@file@percent }
+\newlabel{tab:terms}{{VIII}{5}{The eight most widespread MD\&A words and two-word terms by form. Each listed term occurred in all 25 annual or all 75 quarterly filings in its group. Ties are ordered by total occurrences}{table.8}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Document frequencies of the whole-section MD\&A TF-IDF features. Dashed lines mark illustrative minimum and maximum frequencies.}}{5}{figure.5}\protected@file@percent }
+\newlabel{fig:mdna-vocabulary}{{5}{5}{Document frequencies of the whole-section MD\&A TF-IDF features. Dashed lines mark illustrative minimum and maximum frequencies}{figure.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Pairwise cosine similarity of whole-section MD\&A TF-IDF vectors. Filings are grouped by issuer and ordered by publication date within each group.}}{5}{figure.6}\protected@file@percent }
+\newlabel{fig:mdna-similarity}{{6}{5}{Pairwise cosine similarity of whole-section MD\&A TF-IDF vectors. Filings are grouped by issuer and ordered by publication date within each group}{figure.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Mean MD\&A bigram weights in (a) annual and (b) quarterly filings. Each issuer contributes its two most distinctive bigrams, selected by the gap between its mean weight and the mean of its peers.}}{5}{figure.7}\protected@file@percent }
+\newlabel{fig:mdna-distinctive-phrases}{{7}{5}{Mean MD\&A bigram weights in (a) annual and (b) quarterly filings. Each issuer contributes its two most distinctive bigrams, selected by the gap between its mean weight and the mean of its peers}{figure.7}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Selected risk-related mentions per 1,000 MD\&A words by filing date. The rates use exact case-insensitive terms, with selected plural variants.}}{6}{figure.8}\protected@file@percent }
+\newlabel{fig:mdna-risk-mentions}{{8}{6}{Selected risk-related mentions per 1,000 MD\&A words by filing date. The rates use exact case-insensitive terms, with selected plural variants}{figure.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-E}}Exploratory Changes and Volatility}{6}{subsection.5.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Whole-section MD\&A cosine distance for prior-year pairs, matched within issuer and form. Publication dates of the current filings are on the horizontal axis.}}{6}{figure.9}\protected@file@percent }
+\newlabel{fig:mdna-year-over-year}{{9}{6}{Whole-section MD\&A cosine distance for prior-year pairs, matched within issuer and form. Publication dates of the current filings are on the horizontal axis}{figure.9}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Whole-section Risk Factors cosine distances for matched annual filings. Larger values indicate a larger shift in weighted wording from the prior year.}}{6}{figure.10}\protected@file@percent }
+\newlabel{fig:annual-risk-change}{{10}{6}{Whole-section Risk Factors cosine distances for matched annual filings. Larger values indicate a larger shift in weighted wording from the prior year}{figure.10}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {11}{\ignorespaces Whole-section MD\&A cosine distance and annualized volatility over 20 post-filing returns. Each point is a matched filing with a complete outcome window.}}{6}{figure.11}\protected@file@percent }
+\newlabel{fig:mdna-change-volatility}{{11}{6}{Whole-section MD\&A cosine distance and annualized volatility over 20 post-filing returns. Each point is a matched filing with a complete outcome window}{figure.11}{}}
+\citation{MiniLMModel}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-F}}Earlier Whole-Section Forecast}{7}{subsection.5.6}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {IX}{\ignorespaces Whole-section forecast MAE in annualized percentage points.}}{7}{table.9}\protected@file@percent }
+\newlabel{tab:earlier-scores}{{IX}{7}{Whole-section forecast MAE in annualized percentage points}{table.9}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces Holdout MAE for the earlier whole-section experiment. The same 10 filings enter each comparison.}}{7}{figure.12}\protected@file@percent }
+\newlabel{fig:whole-section-forecast-error}{{12}{7}{Holdout MAE for the earlier whole-section experiment. The same 10 filings enter each comparison}{figure.12}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-G}}Filing Pairs and Paragraphs}{7}{subsection.5.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-H}}Paragraph Alignment and Change Features}{7}{subsection.5.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-I}}Volatility Forecasting}{7}{subsection.5.9}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {X}{\ignorespaces Expanding annual holdouts. The cutoff is January 1 of each test year.}}{7}{table.10}\protected@file@percent }
+\newlabel{tab:splits}{{X}{7}{Expanding annual holdouts. The cutoff is January 1 of each test year}{table.10}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {VI}Evaluation}{7}{section.6}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {XI}{\ignorespaces Paragraph-change forecast MAE in annualized percentage points. Both text models include recent volatility.}}{8}{table.11}\protected@file@percent }
+\newlabel{tab:pilot}{{XI}{8}{Paragraph-change forecast MAE in annualized percentage points. Both text models include recent volatility}{table.11}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {13}{\ignorespaces Pooled MAE across 10 annual holdout filings. Both text forecasts add paragraph-change features to the recent-volatility baseline.}}{8}{figure.13}\protected@file@percent }
+\newlabel{fig:paragraph-forecast-error}{{13}{8}{Pooled MAE across 10 annual holdout filings. Both text forecasts add paragraph-change features to the recent-volatility baseline}{figure.13}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-A}}Alignment Review}{8}{subsection.6.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VII}Conclusion}{8}{section.7}\protected@file@percent }
+\newlabel{sec:conclusion}{{VII}{8}{Conclusion}{section.7}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {VIII}Future Work}{8}{section.8}\protected@file@percent }
+\newlabel{sec:future-work}{{VIII}{8}{Future Work}{section.8}{}}
+\@writefile{toc}{\contentsline {section}{Appendix\nobreakspace  A: Extraction and Pairing Records}{8}{section*.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {XII}{\ignorespaces Extraction preview for the first five filings in filing-date order.}}{9}{table.12}\protected@file@percent }
+\newlabel{tab:preview}{{XII}{9}{Extraction preview for the first five filings in filing-date order}{table.12}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {XIII}{\ignorespaces Source checks for all 17 short quarterly Risk Factors references.}}{9}{table.13}\protected@file@percent }
+\newlabel{tab:short-audit}{{XIII}{9}{Source checks for all 17 short quarterly Risk Factors references}{table.13}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {XIV}{\ignorespaces Latest flagged quarterly Risk Factors extract for each issuer with short references. Excerpts reproduce the notebook's first 240 characters.}}{9}{table.14}\protected@file@percent }
+\newlabel{tab:quarterly-examples}{{XIV}{9}{Latest flagged quarterly Risk Factors extract for each issuer with short references. Excerpts reproduce the notebook's first 240 characters}{table.14}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {XV}{\ignorespaces First five annual matches with both price windows. Each row group lists current then prior accession. Volatility is annualized percent.}}{9}{table.15}\protected@file@percent }
+\newlabel{tab:pair-preview}{{XV}{9}{First five annual matches with both price windows. Each row group lists current then prior accession. Volatility is annualized percent}{table.15}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {XVI}{\ignorespaces Five largest whole-section annual Risk Factors distances. Each group lists current and prior accessions and up to three highly weighted bigrams absent from the prior filing.}}{9}{table.16}\protected@file@percent }
+\newlabel{tab:annual-risk-phrases}{{XVI}{9}{Five largest whole-section annual Risk Factors distances. Each group lists current and prior accessions and up to three highly weighted bigrams absent from the prior filing}{table.16}{}}
+\bibstyle{IEEEtran}
+\bibdata{ref}
+\bibcite{Farimani2022}{1}
+\bibcite{Gupta2023}{2}
+\bibcite{Reimers2019}{3}
+\bibcite{SECEdgarAPI}{4}
+\bibcite{MiniLMModel}{5}
+\@writefile{toc}{\contentsline {section}{Appendix\nobreakspace  B: Filing-Level Forecasts and Alignments}{10}{section*.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {XVII}{\ignorespaces Holdout predictions for the paragraph-change models (annualized percent). The filing date identifies the holdout year.}}{10}{table.17}\protected@file@percent }
+\newlabel{tab:paragraph-predictions}{{XVII}{10}{Holdout predictions for the paragraph-change models (annualized percent). The filing date identifies the holdout year}{table.17}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {XVIII}{\ignorespaces Holdout predictions for the whole-section experiment (annualized percent). See Table~\ref {tab:paragraph-predictions} for the same filing accessions.}}{10}{table.18}\protected@file@percent }
+\newlabel{tab:earlier-predictions}{{XVIII}{10}{Holdout predictions for the whole-section experiment (annualized percent). See Table~\ref {tab:paragraph-predictions} for the same filing accessions}{table.18}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {XIX}{\ignorespaces Four high-scoring held-out chunks matched by only one method. Each group identifies the current chunk by its one-based position and gives the matching method and cosine similarity.}}{10}{table.19}\protected@file@percent }
+\newlabel{tab:alignment-examples}{{XIX}{10}{Four high-scoring held-out chunks matched by only one method. Each group identifies the current chunk by its one-based position and gives the matching method and cosine similarity}{table.19}{}}
+\@writefile{toc}{\contentsline {section}{References}{10}{section*.3}\protected@file@percent }
+\gdef \@abspage@last{10}
